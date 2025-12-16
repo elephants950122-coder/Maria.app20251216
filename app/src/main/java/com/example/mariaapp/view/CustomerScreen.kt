@@ -19,8 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Place // ✅ 新增：地圖圖示
-import androidx.compose.material.icons.filled.Phone // ✅ 新增：電話圖示
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,7 +58,7 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
     // 控制視窗開關
     var showOrderHistory by remember { mutableStateOf(false) }
     var showRanking by remember { mutableStateOf(false) }
-    var showStoreInfo by remember { mutableStateOf(false) } // ✅ 新增：門市資訊視窗狀態
+    var showStoreInfo by remember { mutableStateOf(false) }
 
     // 分類功能
     var currentCategory by remember { mutableStateOf("全部") }
@@ -133,11 +133,9 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
             title = { Text("瑪利MAMA 手作麵包", fontWeight = FontWeight.Bold) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFFF9800), titleContentColor = Color.White),
             actions = {
-                // ✅ 新增：門市資訊按鈕 (地圖圖示)
                 IconButton(onClick = { showStoreInfo = true }) {
                     Icon(Icons.Default.Place, contentDescription = "門市資訊", tint = Color.White)
                 }
-
                 IconButton(onClick = { showRanking = true }) {
                     Icon(Icons.Default.EmojiEvents, contentDescription = "熱銷排行", tint = Color.Yellow)
                 }
@@ -147,7 +145,6 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
             }
         )
 
-        // ✅ 新增：門市資訊彈窗
         if (showStoreInfo) {
             StoreInfoDialog(onDismiss = { showStoreInfo = false })
         }
@@ -207,7 +204,7 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
                 }
             }
         } else {
-            // === 步驟二 (保持不變) ===
+            // === 步驟二 ===
             Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
                 Text("1. 您的訂單", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("預約日期: $selectedDate", color = Color(0xFF1976D2), fontWeight = FontWeight.Bold)
@@ -231,22 +228,32 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(timeSlots) { time ->
+                        // ✅ 修改處：同時檢查額滿與過期
                         val isFull = viewModel.isSlotFull(time)
+                        val isExpired = viewModel.isSlotExpired(time) // 呼叫 ViewModel 判斷過期
+
                         val isSelected = selectedTime == time
+                        val isEnabled = !isFull && !isExpired // 只要過期或額滿，就不能按
+
                         Button(
                             onClick = { selectedTime = time },
-                            enabled = !isFull,
+                            enabled = isEnabled,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isSelected) Color(0xFFFF9800) else Color.White,
                                 disabledContainerColor = Color.LightGray,
                                 contentColor = if (isSelected) Color.White else Color.Black
                             ),
-                            border = if(!isFull) BorderStroke(1.dp, Color.Gray) else null,
+                            border = if(isEnabled) BorderStroke(1.dp, Color.Gray) else null,
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(time, fontWeight = FontWeight.Bold)
-                                if (isFull) Text("額滿", fontSize = 10.sp, color = Color.Red)
+                                // ✅ 顯示對應提示文字
+                                if (isExpired) {
+                                    Text("已截止", fontSize = 10.sp, color = Color.Gray)
+                                } else if (isFull) {
+                                    Text("額滿", fontSize = 10.sp, color = Color.Red)
+                                }
                             }
                         }
                     }
@@ -295,12 +302,10 @@ fun CustomerScreen(viewModel: BakeryViewModel) {
     }
 }
 
-// === ✅ 新增：門市資訊與導航元件 ===
+// === 下方元件保持不變 ===
 @Composable
 fun StoreInfoDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-
-    // 瑪利MAMA 麵包店的真實資訊 (位於台中市政府)
     val address = "台中市西屯區臺灣大道三段99號"
     val locationName = "瑪利MAMA手作麵包"
 
@@ -314,39 +319,25 @@ fun StoreInfoDialog(onDismiss: () -> Unit) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🏡 門市資訊", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
                 Spacer(modifier = Modifier.height(16.dp))
-
-                // 店名
                 Text("瑪利MAMA 手作麵包", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
-
-                // 地址與電話
                 Text("📍 $address", fontSize = 16.sp)
                 Text("(台中市政府 惠中樓 1樓)", fontSize = 14.sp, color = Color.Gray)
                 Spacer(modifier = Modifier.height(8.dp))
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.Gray)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("04-2251-7909", fontSize = 16.sp)
                 }
-
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("🕒 營業時間: 週一至週五 08:00 - 18:00", fontSize = 14.sp, color = Color(0xFF388E3C))
-
                 Spacer(modifier = Modifier.height(24.dp))
-
-                // 導航按鈕
                 Button(
                     onClick = {
-                        // 開啟 Google Maps 導航 Intent
                         val gmmIntentUri = Uri.parse("geo:0,0?q=$address($locationName)")
                         val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
                         mapIntent.setPackage("com.google.android.apps.maps")
-
-                        try {
-                            context.startActivity(mapIntent)
-                        } catch (e: Exception) {
-                            // 如果沒安裝 Google Maps，改用網頁版或其他地圖
+                        try { context.startActivity(mapIntent) } catch (e: Exception) {
                             Toast.makeText(context, "找不到地圖應用程式", Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -357,17 +348,13 @@ fun StoreInfoDialog(onDismiss: () -> Unit) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("開啟導航")
                 }
-
                 Spacer(modifier = Modifier.height(8.dp))
-                TextButton(onClick = onDismiss) {
-                    Text("關閉", color = Color.Gray)
-                }
+                TextButton(onClick = onDismiss) { Text("關閉", color = Color.Gray) }
             }
         }
     }
 }
 
-// === 分類按鈕列元件 (保持不變) ===
 @Composable
 fun CategoryTabs(
     categories: List<String>,
@@ -401,7 +388,6 @@ fun CategoryTabs(
     }
 }
 
-// HotSalesDialog, OrderQueryDialog, DateSelector 等元件請保持原樣 (不需要更動)
 @Composable
 fun HotSalesDialog(products: List<Product>, soldMap: Map<String, Int>, onDismiss: () -> Unit) {
     val topProducts = products.map { product -> product to (soldMap[product.name] ?: 0) }
